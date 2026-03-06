@@ -188,6 +188,14 @@ def train_single_model(
         val_subset, image_size=IMAGE_SIZE_INITIAL,
         batch_size=BATCH_SIZE_PHASE1, augment=False, shuffle=False,
     )
+    for imgs, labels in train_ds_p1.take(1):
+    print("train_ds_p1 dtype:", imgs.dtype)
+    print("train_ds_p1 shape:", imgs.shape)
+    print("train_ds_p1 min:", tf.reduce_min(imgs).numpy())
+    print("train_ds_p1 max:", tf.reduce_max(imgs).numpy())
+    print("labels shape:", labels.shape)
+    print("labels[0]:", labels[0].numpy())
+
 
     steps_per_epoch = max(1, len(train_subset) // BATCH_SIZE_PHASE1)
     total_steps_p1 = epochs_p1 * steps_per_epoch
