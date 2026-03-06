@@ -107,11 +107,9 @@ class WarmupCosineDecay(tf.keras.optimizers.schedules.LearningRateSchedule):
 # ============================================================
 
 def get_callbacks(model_name: str, phase: int, monitor: str = "val_qwk"):
-    """Build training callbacks."""
     ckpt_path = os.path.join(CHECKPOINT_DIR, f"{model_name}_phase{phase}_best.keras")
 
     callbacks = [
-        # Best model checkpoint
         tf.keras.callbacks.ModelCheckpoint(
             filepath=ckpt_path,
             monitor=monitor,
@@ -120,8 +118,6 @@ def get_callbacks(model_name: str, phase: int, monitor: str = "val_qwk"):
             save_weights_only=False,
             verbose=1,
         ),
-
-        # Early stopping
         tf.keras.callbacks.EarlyStopping(
             monitor=monitor,
             mode="max",
@@ -129,31 +125,30 @@ def get_callbacks(model_name: str, phase: int, monitor: str = "val_qwk"):
             restore_best_weights=True,
             verbose=1,
         ),
-
-        # CSV logger for plotting
         tf.keras.callbacks.CSVLogger(
             filename=os.path.join(LOG_DIR, f"{model_name}_phase{phase}.csv"),
             separator=",",
             append=False,
         ),
-
-        # Reduce LR on plateau (backup after cosine decay)
-        tf.keras.callbacks.ReduceLROnPlateau(
-            monitor=monitor,
-            mode="max",
-            factor=0.5,
-            patience=EARLY_STOPPING_PATIENCE // 2,
-            min_lr=1e-7,
-            verbose=1,
-        ),
-
-        # TensorBoard
         tf.keras.callbacks.TensorBoard(
             log_dir=os.path.join(LOG_DIR, f"{model_name}_phase{phase}"),
             histogram_freq=0,
             update_freq="epoch",
         ),
     ]
+
+    if phase == 2:
+        callbacks.append(
+            tf.keras.callbacks.ReduceLROnPlateau(
+                monitor=monitor,
+                mode="max",
+                factor=0.5,
+                patience=EARLY_STOPPING_PATIENCE // 2,
+                min_lr=1e-7,
+                verbose=1,
+            )
+        )
+
     return callbacks, ckpt_path
 
 
@@ -276,7 +271,7 @@ def train_single_model(
     )
 
     optimizer_p2 = tf.keras.optimizers.AdamW(
-        learning_rate=lr_schedule_p2,
+        learning_rate=float(PHASE2_LR),
         weight_decay=WEIGHT_DECAY,
     )
     if MIXED_PRECISION:
