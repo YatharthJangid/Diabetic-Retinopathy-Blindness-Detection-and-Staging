@@ -98,19 +98,16 @@ def _build_head(backbone_output, dropout1: float, dropout2: float, l2_reg: float
 
 
 def build_efficientnetb4(image_size: int = 380, trainable_backbone: bool = False) -> Model:
-    """
-    EfficientNetB4: best accuracy/efficiency tradeoff in the EfficientNet family.
-    """
     inputs = layers.Input(shape=(image_size, image_size, 3), name="input")
+    x = layers.Rescaling(255.0)(inputs)
     backbone = tf.keras.applications.EfficientNetB4(
         include_top=False,
         weights="imagenet",
-        input_tensor=inputs,
+        input_tensor=x,
     )
     backbone.trainable = trainable_backbone
     output = _build_head(backbone.output, DROPOUT_1, DROPOUT_2, WEIGHT_DECAY)
     return Model(inputs=inputs, outputs=output, name="EfficientNetB4_DR")
-
 
 def build_convnext_small(image_size: int = 380, trainable_backbone: bool = False) -> Model:
     """
@@ -144,14 +141,12 @@ def build_convnext_small(image_size: int = 380, trainable_backbone: bool = False
 
 
 def build_efficientnetv2s(image_size: int = 380, trainable_backbone: bool = False) -> Model:
-    """
-    EfficientNetV2-S: fastest of the V2 series, great for fine-tuning.
-    """
     inputs = layers.Input(shape=(image_size, image_size, 3), name="input")
+    x = layers.Rescaling(255.0)(inputs)
     backbone = tf.keras.applications.EfficientNetV2S(
         include_top=False,
         weights="imagenet",
-        input_tensor=inputs,
+        input_tensor=x,
     )
     backbone.trainable = trainable_backbone
     output = _build_head(backbone.output, DROPOUT_1, DROPOUT_2, WEIGHT_DECAY)
@@ -159,15 +154,12 @@ def build_efficientnetv2s(image_size: int = 380, trainable_backbone: bool = Fals
 
 
 def build_densenet169(image_size: int = 380, trainable_backbone: bool = False) -> Model:
-    """
-    DenseNet169: deeper than DenseNet121, better feature reuse.
-    Diverse architecture vs. EfficientNet → ensemble diversity.
-    """
     inputs = layers.Input(shape=(image_size, image_size, 3), name="input")
+    x = layers.Lambda(tf.keras.applications.densenet.preprocess_input)(inputs)
     backbone = tf.keras.applications.DenseNet169(
         include_top=False,
         weights="imagenet",
-        input_tensor=inputs,
+        input_tensor=x,
     )
     backbone.trainable = trainable_backbone
     output = _build_head(backbone.output, DROPOUT_1, DROPOUT_2, WEIGHT_DECAY)

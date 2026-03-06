@@ -1,1 +1,3 @@
-{}
+{
+  "efficientnetb4": "/home/jangi/dr_checkpoints/efficientnetb4_phase2_best.weights.h5"
+}

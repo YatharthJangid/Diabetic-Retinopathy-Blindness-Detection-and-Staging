@@ -188,13 +188,15 @@ def train_single_model(
         val_subset, image_size=IMAGE_SIZE_INITIAL,
         batch_size=BATCH_SIZE_PHASE1, augment=False, shuffle=False,
     )
-    for imgs, labels in train_ds_p1.take(1):
-    print("train_ds_p1 dtype:", imgs.dtype)
-    print("train_ds_p1 shape:", imgs.shape)
-    print("train_ds_p1 min:", tf.reduce_min(imgs).numpy())
-    print("train_ds_p1 max:", tf.reduce_max(imgs).numpy())
-    print("labels shape:", labels.shape)
-    print("labels[0]:", labels[0].numpy())
+    for imgs, labels in val_ds_p1.take(1):
+        print("val_ds_p1 dtype:", imgs.dtype)
+        print("val_ds_p1 shape:", imgs.shape)
+        print("val_ds_p1 min:", tf.reduce_min(imgs).numpy())
+        print("val_ds_p1 max:", tf.reduce_max(imgs).numpy())
+        print("val imgs finite:", tf.reduce_all(tf.math.is_finite(imgs)).numpy())
+        print("val labels finite:", tf.reduce_all(tf.math.is_finite(labels)).numpy())
+        print("val labels[0]:", labels[0].numpy())
+
 
 
     steps_per_epoch = max(1, len(train_subset) // BATCH_SIZE_PHASE1)
@@ -216,8 +218,10 @@ def train_single_model(
 
     model.compile(
         optimizer=optimizer_p1,
-        loss=FocalLoss(gamma=2.0, label_smoothing=0.1),
-        metrics=[
+        loss=tf.keras.losses.CategoricalCrossentropy(
+            from_logits=False,
+            label_smoothing=0.0
+        ), metrics=[
             tf.keras.metrics.CategoricalAccuracy(name="accuracy"),
             QuadraticWeightedKappa(num_classes=5, name="qwk"),
         ],
@@ -281,8 +285,10 @@ def train_single_model(
 
     best_p1_model.compile(
         optimizer=optimizer_p2,
-        loss=FocalLoss(gamma=2.0, label_smoothing=0.05),
-        metrics=[
+        loss=tf.keras.losses.CategoricalCrossentropy(
+            from_logits=False,
+            label_smoothing=0.0
+        ), metrics=[
             tf.keras.metrics.CategoricalAccuracy(name="accuracy"),
             QuadraticWeightedKappa(num_classes=5, name="qwk"),
         ],
