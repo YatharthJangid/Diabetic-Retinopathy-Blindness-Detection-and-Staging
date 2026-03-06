@@ -107,7 +107,10 @@ class WarmupCosineDecay(tf.keras.optimizers.schedules.LearningRateSchedule):
 # ============================================================
 
 def get_callbacks(model_name: str, phase: int, monitor: str = "val_qwk"):
-    ckpt_path = os.path.join(CHECKPOINT_DIR, f"{model_name}_phase{phase}_best.keras")
+    ckpt_path = os.path.join(
+        CHECKPOINT_DIR,
+        f"{model_name}_phase{phase}_best.weights.h5"
+    )
 
     callbacks = [
         tf.keras.callbacks.ModelCheckpoint(
@@ -115,7 +118,7 @@ def get_callbacks(model_name: str, phase: int, monitor: str = "val_qwk"):
             monitor=monitor,
             mode="max",
             save_best_only=True,
-            save_weights_only=False,
+            save_weights_only=True,
             verbose=1,
         ),
         tf.keras.callbacks.EarlyStopping(
@@ -136,20 +139,8 @@ def get_callbacks(model_name: str, phase: int, monitor: str = "val_qwk"):
             update_freq="epoch",
         ),
     ]
-
-    if phase == 2:
-        callbacks.append(
-            tf.keras.callbacks.ReduceLROnPlateau(
-                monitor=monitor,
-                mode="max",
-                factor=0.5,
-                patience=EARLY_STOPPING_PATIENCE // 2,
-                min_lr=1e-7,
-                verbose=1,
-            )
-        )
-
     return callbacks, ckpt_path
+
 
 
 # ============================================================
@@ -236,39 +227,42 @@ def train_single_model(
 
     print(f"  Best Phase 1 checkpoint: {ckpt_p1}")
 
-    # ─────────────── PHASE 2: Full fine-tuning ───────────────
+        # ─────────────── PHASE 2: Full fine-tuning ───────────────
     print(f"\n  Phase 2 — Backbone UNFROZEN, full fine-tuning ({epochs_p2} epochs)")
     print(f"  Resolution: {IMAGE_SIZE_INITIAL}px → {IMAGE_SIZE_FINAL}px")
 
-    # Load best Phase 1 checkpoint and unfreeze backbone
-    best_p1_model = tf.keras.models.load_model(
-        ckpt_p1,
-        custom_objects={"FocalLoss": FocalLoss, "QuadraticWeightedKappa": QuadraticWeightedKappa, "WarmupCosineDecay": WarmupCosineDecay},
+    best_p1_model = build_model(
+        model_name,
+        image_size=IMAGE_SIZE_FINAL,
+        trainable_backbone=True,
     )
 
-    # Unfreeze all layers but apply lower LR to backbone
-    best_p1_model.trainable = True
+    best_p1_model.load_weights(ckpt_p1)
+
+    # Optional stability tweak
+    for layer in best_p1_model.layers:
+        if isinstance(layer, tf.keras.layers.BatchNormalization):
+            layer.trainable = False
+
     n_params_full = sum(np.prod(v.shape) for v in best_p1_model.trainable_variables)
     print(f"  Trainable params (full): {n_params_full:,}")
 
-    # Higher resolution datasets for Phase 2
     train_ds_p2 = df_to_tf_dataset(
-        train_subset, image_size=IMAGE_SIZE_FINAL,
-        batch_size=BATCH_SIZE_PHASE2, augment=True, shuffle=True,
+        train_subset,
+        image_size=IMAGE_SIZE_FINAL,
+        batch_size=BATCH_SIZE_PHASE2,
+        augment=True,
+        shuffle=True,
     )
     val_ds_p2 = df_to_tf_dataset(
-        val_subset, image_size=IMAGE_SIZE_FINAL,
-        batch_size=BATCH_SIZE_PHASE2, augment=False, shuffle=False,
+        val_subset,
+        image_size=IMAGE_SIZE_FINAL,
+        batch_size=BATCH_SIZE_PHASE2,
+        augment=False,
+        shuffle=False,
     )
 
     steps_per_epoch_p2 = max(1, len(train_subset) // BATCH_SIZE_PHASE2)
-    total_steps_p2 = epochs_p2 * steps_per_epoch_p2
-
-    lr_schedule_p2 = WarmupCosineDecay(
-        initial_lr=PHASE2_LR,
-        total_steps=total_steps_p2,
-        warmup_steps=min(100, total_steps_p2 // 10),
-    )
 
     optimizer_p2 = tf.keras.optimizers.AdamW(
         learning_rate=float(PHASE2_LR),
@@ -279,7 +273,7 @@ def train_single_model(
 
     best_p1_model.compile(
         optimizer=optimizer_p2,
-        loss=FocalLoss(gamma=2.0, label_smoothing=0.05),   # less smoothing in fine-tune
+        loss=FocalLoss(gamma=2.0, label_smoothing=0.05),
         metrics=[
             tf.keras.metrics.CategoricalAccuracy(name="accuracy"),
             QuadraticWeightedKappa(num_classes=5, name="qwk"),
@@ -295,6 +289,7 @@ def train_single_model(
         class_weight=class_weights,
         verbose=1,
     )
+
 
     print(f"  Best Phase 2 checkpoint: {ckpt_p2}")
     return ckpt_p2, history_p1, history_p2
