@@ -198,7 +198,7 @@ def train_single_model(
         batch_size=BATCH_SIZE_PHASE1, augment=False, shuffle=False,
     )
 
-    steps_per_epoch = len(train_subset) // BATCH_SIZE_PHASE1
+    steps_per_epoch = max(1, len(train_subset) // BATCH_SIZE_PHASE1)
     total_steps_p1 = epochs_p1 * steps_per_epoch
 
     lr_schedule_p1 = WarmupCosineDecay(
@@ -261,7 +261,7 @@ def train_single_model(
         batch_size=BATCH_SIZE_PHASE2, augment=False, shuffle=False,
     )
 
-    steps_per_epoch_p2 = len(train_subset) // BATCH_SIZE_PHASE2
+    steps_per_epoch_p2 = max(1, len(train_subset) // BATCH_SIZE_PHASE2)
     total_steps_p2 = epochs_p2 * steps_per_epoch_p2
 
     lr_schedule_p2 = WarmupCosineDecay(
