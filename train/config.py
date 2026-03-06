@@ -39,8 +39,8 @@ NUM_CHANNELS = 3
 # TRAINING SETTINGS
 # ============================================================
 NUM_CLASSES = 5                # DR stages 0-4
-BATCH_SIZE_PHASE1 = 24         # Phase 1 (frozen backbone) - Reduced from 32 to save RAM
-BATCH_SIZE_PHASE2 = 12         # Phase 2 (full fine-tune) - Reduced from 16 to save RAM
+BATCH_SIZE_PHASE1 = 32         # Phase 1 (frozen backbone) - Reduced from 32 to save RAM
+BATCH_SIZE_PHASE2 = 16         # Phase 2 (full fine-tune) - Reduced from 16 to save RAM
 
 # 2-Phase training epochs
 PHASE1_EPOCHS = 15             # Train head only (backbone frozen)
@@ -115,5 +115,5 @@ ORDINAL_THRESHOLD = 0.5        # Default; overridden by threshold search
 # HARDWARE
 # ============================================================
 MIXED_PRECISION = True         # Enable FP16 for RTX 4060 (massive speedup)
-NUM_WORKERS = 6                # Data loading threads (increase if GPU still spikes every few seconds)
-PREFETCH_BUFFER = 4            # tf.data prefetch (keep small but ≥ 2 to smooth GPU bursting)
+NUM_WORKERS = 8               # Data loading threads (increase if GPU still spikes every few seconds)
+PREFETCH_BUFFER = 6            # tf.data prefetch (keep small but ≥ 2 to smooth GPU bursting)
