@@ -1,0 +1,227 @@
+# Diabetic Retinopathy: Accuracy Maximization & Research Paper Plan
+
+## Current State
+
+Your project uses an ensemble of DenseNet121, ResNet50, Xception, InceptionV3 trained on **APTOS 2019 alone (3,662 images)** at 224×224 resolution. The reported 95% accuracy is a decent start but not competitive for a research paper.
+
+**State-of-the-art in 2024-2025:** Recent papers achieve **97-99% accuracy** by combining multiple datasets (90K+ images), using modern architectures (EfficientNet, ConvNeXt), and applying advanced training techniques.
+
+> [!IMPORTANT]
+> This plan creates a **complete training framework** you can run locally. With ~70GB of storage and time to train, you can realistically target **97-98% accuracy** — which is strong enough for a research-quality paper.
+
+---
+
+## Research Paper Angle (Novelty)
+
+Your paper's contribution will be:
+
+1. **Multi-dataset generalization** — training on combined APTOS + EyePACS + Messidor-2 + IDRiD datasets (~93K images)
+2. **Attention-weighted ensemble fusion** — a learnable fusion layer instead of simple averaging
+3. **CLAHE-enhanced Ben Graham preprocessing** — improved version of the classic technique
+4. **Extensive ablation study** — showing contribution of each component
+
+Working title: *"Attention-Weighted Ensemble with Multi-Dataset Training for Robust Diabetic Retinopathy Grading"*
+
+---
+
+## User Review Required
+
+> [!WARNING]
+> **Dataset Downloads Required (~60GB total):**
+> - EyePACS (Kaggle): ~80K images (~50GB)
+> - APTOS 2019 (Kaggle): ~3.6K images (~3GB) — you already have this
+> - Messidor-2: ~1.7K images (~2GB)  
+> - IDRiD: ~516 images (~1GB)
+>
+> You need a Kaggle account to download EyePACS and APTOS. I'll provide download scripts. Please confirm you're OK with this.
+
+> [!IMPORTANT]
+> **Training Time:** With a decent GPU (RTX 3060+), full training takes ~8-12 hours. On CPU-only it will take **days**. Do you have access to a GPU (local or Google Colab Pro)?
+
+---
+
+## Proposed Changes
+
+### Component 1: Project Structure Reorganization
+
+New files and folders to be created within your project:
+
+```
+Diabetic-Retinopathy-Blindness-Detection-and-Staging/
+├── train/                       # [NEW] Training framework
+│   ├── config.py                # Hyperparameters & paths
+│   ├── dataset.py               # Multi-dataset loader
+│   ├── preprocessing.py         # Advanced preprocessing
+│   ├── models.py                # Model architectures
+│   ├── train.py                 # Training loop
+│   ├── ensemble.py              # Ensemble fusion + TTA
+│   └── evaluate.py              # Evaluation & metrics
+├── data/                        # [NEW] Dataset root (gitignored)
+│   ├── aptos2019/
+│   ├── eyepacs/
+│   ├── messidor2/
+│   └── idrid/
+├── app.py                       # [MODIFY] Updated inference
+├── requirements.txt             # [MODIFY] Updated dependencies
+└── README.md                    # [MODIFY] Updated metrics & paper info
+```
+
+---
+
+### Component 2: Multi-Dataset Loader
+
+#### [NEW] [config.py](file:///c:/Users/jangi/OneDrive/Documents/SEM%206/ML_labb/Diabetic-Retinopathy-Blindness-Detection-and-Staging/train/config.py)
+
+Central configuration: dataset paths, image size (380×380 → 512×512 progressive), batch size, learning rate schedules, class weights.
+
+#### [NEW] [dataset.py](file:///c:/Users/jangi/OneDrive/Documents/SEM%206/ML_labb/Diabetic-Retinopathy-Blindness-Detection-and-Staging/train/dataset.py)
+
+- Unified CSV loader that maps all 4 datasets to a standard 0-4 grading format
+- Stratified train/val/test split (70/15/15) with cross-dataset validation
+- `tf.data` pipeline with prefetching for fast GPU utilization
+- Oversampling of minority classes (Stage 3, 4) to handle class imbalance
+
+---
+
+### Component 3: Advanced Preprocessing
+
+#### [NEW] [preprocessing.py](file:///c:/Users/jangi/OneDrive/Documents/SEM%206/ML_labb/Diabetic-Retinopathy-Blindness-Detection-and-Staging/train/preprocessing.py)
+
+**Ben Graham v2 preprocessing:**
+1. Circle crop — detect and crop to the actual fundus region, removing black borders
+2. CLAHE (Contrast Limited Adaptive Histogram Equalization) — enhance local contrast
+3. Gaussian blur subtraction — illumination normalization
+4. Green-channel enhancement — green channel carries the most DR-relevant info
+
+**Advanced augmentation (training only):**
+- Mixup (alpha=0.2) and CutMix (alpha=1.0)
+- Random rotation (±30°), random zoom (0.8-1.2×)
+- Horizontal & vertical flips
+- Color jitter (brightness, contrast, saturation)
+- Coarse dropout (grid masking)
+
+---
+
+### Component 4: Modern Model Architectures
+
+#### [NEW] [models.py](file:///c:/Users/jangi/OneDrive/Documents/SEM%206/ML_labb/Diabetic-Retinopathy-Blindness-Detection-and-Staging/train/models.py)
+
+Replace old architectures with modern, higher-performing ones:
+
+| Old Model | New Model | Why |
+|-----------|-----------|-----|
+| DenseNet121 | **EfficientNetB4** | 4× more efficient, higher accuracy |
+| ResNet50 | **ConvNeXt-Small** | Modern pure-CNN, outperforms ResNet |
+| Xception | **EfficientNetV2-S** | Faster + better accuracy |
+| InceptionV3 | **DenseNet169** | Deeper DenseNet for diversity |
+
+Each model:
+- Pre-trained on ImageNet
+- Custom head: Global Average Pooling → Dropout(0.4) → Dense(256, ReLU) → Dropout(0.3) → Dense(5, softmax)
+- Progressive resizing: Train at 380×380 → fine-tune at 512×512
+
+---
+
+### Component 5: Training Pipeline
+
+#### [NEW] [train.py](file:///c:/Users/jangi/OneDrive/Documents/SEM%206/ML_labb/Diabetic-Retinopathy-Blindness-Detection-and-Staging/train/train.py)
+
+Advanced training strategy:
+
+1. **Phase 1 — Feature extractor frozen** (10 epochs): Train only the custom head
+2. **Phase 2 — Full fine-tuning** (40 epochs): Unfreeze backbone, lower LR (1e-5)
+3. **Loss function:** Focal Loss (handles class imbalance better than BCE)
+4. **Optimizer:** AdamW with weight decay (0.01)
+5. **LR schedule:** Cosine annealing with warm restarts
+6. **Label smoothing:** 0.1
+7. **Early stopping:** patience=10 on validation quadratic weighted kappa (QWK)
+8. **Best model checkpoint:** Save best by QWK (the actual DR competition metric)
+
+---
+
+### Component 6: Ensemble & Inference
+
+#### [NEW] [ensemble.py](file:///c:/Users/jangi/OneDrive/Documents/SEM%206/ML_labb/Diabetic-Retinopathy-Blindness-Detection-and-Staging/train/ensemble.py)
+
+**Attention-weighted ensemble (the paper's key contribution):**
+- Each model outputs logits → learnable attention weights combine them
+- Trained as a small head on validation predictions
+- Better than simple averaging — learns which model to trust for which class
+
+**Test-Time Augmentation (TTA):**
+- For each image, run inference on 8 augmented versions (flips, rotations)
+- Average the predictions for a ~1-2% accuracy boost
+
+#### [NEW] [evaluate.py](file:///c:/Users/jangi/OneDrive/Documents/SEM%206/ML_labb/Diabetic-Retinopathy-Blindness-Detection-and-Staging/train/evaluate.py)
+
+Generate all metrics needed for the paper:
+- Confusion matrix, per-class precision/recall/F1
+- Quadratic Weighted Kappa (primary metric)
+- ROC-AUC per class
+- Comparison table against published results
+- Cross-dataset validation results
+
+---
+
+### Component 7: App & Config Updates
+
+#### [MODIFY] [app.py](file:///c:/Users/jangi/OneDrive/Documents/SEM%206/ML_labb/Diabetic-Retinopathy-Blindness-Detection-and-Staging/app.py)
+
+- Load the new ensemble model (or single best model for inference speed)
+- Apply Ben Graham v2 preprocessing before inference
+- Use softmax predictions instead of threshold-based ordinal approach
+- Add confidence score display to results
+
+#### [MODIFY] [requirements.txt](file:///c:/Users/jangi/OneDrive/Documents/SEM%206/ML_labb/Diabetic-Retinopathy-Blindness-Detection-and-Staging/requirements.txt)
+
+Add: `albumentations`, `scikit-learn`, `pandas`, `matplotlib`, `seaborn`, `tqdm`
+
+#### [MODIFY] [.gitignore](file:///c:/Users/jangi/OneDrive/Documents/SEM%206/ML_labb/Diabetic-Retinopathy-Blindness-Detection-and-Staging/.gitignore)
+
+Add: `data/`, `*.h5`, `*.keras`, `wandb/`, `logs/`
+
+---
+
+## Expected Results
+
+| Metric | Current | Expected |
+|--------|---------|----------|
+| **Accuracy** | ~95% (on APTOS only) | **97-98%** (multi-dataset) |
+| **Quadratic Weighted Kappa** | Unknown | **0.92-0.95** |
+| **Training images** | 3,662 | **~93,000** |
+| **Input resolution** | 224×224 | **512×512** |
+| **Model architectures** | 4 older CNNs | **4 modern CNNs** |
+
+---
+
+## Verification Plan
+
+### Automated Tests
+
+Since this is a training pipeline (not unit-testable in the traditional sense), verification is:
+
+1. **Syntax & import check:**  
+   ```bash
+   cd "c:\Users\jangi\OneDrive\Documents\SEM 6\ML_labb\Diabetic-Retinopathy-Blindness-Detection-and-Staging"
+   python -c "from train import config, dataset, preprocessing, models, train, ensemble, evaluate; print('All imports OK')"
+   ```
+
+2. **Dry-run training** (1 epoch, tiny subset):
+   ```bash
+   python train/train.py --dry-run --epochs 1
+   ```
+
+3. **App startup test:**
+   ```bash
+   python app.py
+   # Then verify http://localhost:5000 loads without errors
+   ```
+
+### Manual Verification (by you, the user)
+
+1. Download all 4 datasets to the `data/` folder
+2. Run the full training pipeline (`python train/train.py`)
+3. Run `python train/evaluate.py` to generate the metrics tables and plots
+4. Check that accuracy ≥ 97% and QWK ≥ 0.92 on the held-out test set
+5. Run `python app.py` and test with sample fundus images
+6. Use the generated plots & metrics for your research paper

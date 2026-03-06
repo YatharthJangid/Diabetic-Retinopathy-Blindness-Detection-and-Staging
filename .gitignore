@@ -47,8 +47,23 @@ instance/
 # Uploads (user-uploaded content, not project code)
 uploads/
 
-# Model weights (large binary files - add back if you want to track them)
-# Weights/
+# Datasets (large — downloaded via train/download_data.py)
+data/
+
+# Training outputs
+checkpoints/
+logs/
+results/
+wandb/
+mlruns/
+
+# Model weights / checkpoints (large binary files)
+*.h5
+*.keras
+*.pb
+*.tflite
+# Uncomment the next line if you want to commit model weights:
+# !model/dr.h5
 
 # Large media files
 *.mp4

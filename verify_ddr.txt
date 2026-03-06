@@ -1,0 +1,107 @@
+﻿wsl : 2026-03-06 11:00:11.345614: I 
+tensorflow/core/util/port.cc:153] oneDNN custom 
+operations are on. You may see slightly different 
+numerical results due to floating-point round-off 
+errors from different computation orders. To turn 
+them off, set the environment variable 
+`TF_ENABLE_ONEDNN_OPTS=0`.
+At line:1 char:1
++ wsl -- /home/jangi/tf-env/bin/python3 
+"/mnt/c/Users/jangi/OneDrive/Do ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (2026- 
+   03-06 11:0...ONEDNN_OPTS=0`.:String) [], Remot  
+  eException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+2026-03-06 11:00:11.569152: E external/local_xla/xl
+a/stream_executor/cuda/cuda_fft.cc:485] Unable to 
+register cuFFT factory: Attempting to register 
+factory for plugin cuFFT when one has already been 
+registered
+2026-03-06 11:00:11.664699: E external/local_xla/xl
+a/stream_executor/cuda/cuda_dnn.cc:8454] Unable to 
+register cuDNN factory: Attempting to register 
+factory for plugin cuDNN when one has already been 
+registered
+2026-03-06 11:00:11.693270: E external/local_xla/xl
+a/stream_executor/cuda/cuda_blas.cc:1452] Unable 
+to register cuBLAS factory: Attempting to register 
+factory for plugin cuBLAS when one has already 
+been registered
+2026-03-06 11:00:11.846820: I 
+tensorflow/core/platform/cpu_feature_guard.cc:210] 
+This TensorFlow binary is optimized to use 
+available CPU instructions in performance-critical 
+operations.
+To enable the following instructions: AVX2 
+AVX_VNNI FMA, in other operations, rebuild 
+TensorFlow with the appropriate compiler flags.
+2026-03-06 11:00:12.809958: W tensorflow/compiler/t
+f2tensorrt/utils/py_utils.cc:38] TF-TRT Warning: 
+Could not find TensorRT
+WARNING: All log messages before 
+absl::InitializeLog() is called are written to 
+STDERR
+I0000 00:00:1772775016.294584    1465 
+cuda_executor.cc:1001] could not open file to read 
+NUMA node: 
+/sys/bus/pci/devices/0000:01:00.0/numa_node
+Your kernel may have been built without NUMA 
+support.
+I0000 00:00:1772775016.489597    1465 
+cuda_executor.cc:1001] could not open file to read 
+NUMA node: 
+/sys/bus/pci/devices/0000:01:00.0/numa_node
+Your kernel may have been built without NUMA 
+support.
+I0000 00:00:1772775016.489701    1465 
+cuda_executor.cc:1001] could not open file to read 
+NUMA node: 
+/sys/bus/pci/devices/0000:01:00.0/numa_node
+Your kernel may have been built without NUMA 
+support.
+I0000 00:00:1772775016.490251    1465 
+cuda_executor.cc:1001] could not open file to read 
+NUMA node: 
+/sys/bus/pci/devices/0000:01:00.0/numa_node
+Your kernel may have been built without NUMA 
+support.
+=== File existence check ===
+  OK       train/__init__.py
+  OK       train/config.py
+  OK       train/download_data.py
+  OK       train/preprocessing.py
+  OK       train/dataset.py
+  OK       train/models.py
+  OK       train/train.py
+  OK       train/ensemble.py
+  OK       train/evaluate.py
+  OK       app.py
+  OK       requirements.txt
+
+=== Import checks ===
+  config.py:         OK  (models=['efficientnetb4', 'convnext_small', 'efficientnetv2s', 'densenet169'])
+                         resolutions 380->512px
+  opencv:            OK  v4.13.0
+  numpy:             OK  v1.26.4
+  tensorflow:        OK  v2.17.0
+  GPUs available:    1
+      -> NVIDIA GeForce RTX 4060 Laptop GPU
+  models.py:         OK  (4 architectures + FocalLoss + QWK)
+  preprocessing.py:  OK  (Ben Graham v2, CLAHE, mixup, cutmix)
+  dataset.py:        OK
+  train.py:          OK
+  ensemble.py:       OK
+  evaluate.py:       OK
+
+Γ£à  ALL CHECKS PASSED ΓÇö Training framework is ready!
+
+NEXT STEPS:
+  1. Install deps:   pip install -r requirements.txt
+  2. Download data:  python train/download_data.py --datasets aptos idrid messidor
+     EyePACS (batch): python train/download_data.py --datasets eyepacs --eyepacs-parts 1-10
+  3. Train:          python train/train.py
+  4. Evaluate:       python train/evaluate.py
+  5. Run app:        python app.py

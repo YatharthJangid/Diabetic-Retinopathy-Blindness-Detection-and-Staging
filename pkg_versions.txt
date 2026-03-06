@@ -1,0 +1,32 @@
+﻿Name: tensorflow
+Version: 2.17.0
+Summary: TensorFlow is an open source machine learning framework for everyone.
+Home-page: https://www.tensorflow.org/
+Author: Google Inc.
+Author-email: packages@tensorflow.org
+License: Apache 2.0
+Location: /home/jangi/tf-env/lib/python3.12/site-packages
+Requires: absl-py, astunparse, flatbuffers, gast, google-pasta, grpcio, h5py, keras, libclang, ml-dtypes, numpy, opt-einsum, packaging, protobuf, requests, setuptools, six, tensorboard, termcolor, typing-extensions, wrapt
+Required-by:
+---
+Name: protobuf
+Version: 4.25.8
+Summary:
+Home-page: https://developers.google.com/protocol-buffers/
+Author: protobuf@googlegroups.com
+Author-email: protobuf@googlegroups.com
+License: 3-Clause BSD License
+Location: /home/jangi/tf-env/lib/python3.12/site-packages
+Requires:
+Required-by: kaggle, kagglesdk, tensorboard, tensorflow
+---
+Name: numpy
+Version: 2.4.2
+Summary: Fundamental package for array computing in Python
+Home-page:
+Author: Travis E. Oliphant et al.
+Author-email:
+License:
+Location: /home/jangi/tf-env/lib/python3.12/site-packages
+Requires:
+Required-by: albucore, albumentations, contourpy, h5py, keras, matplotlib, ml-dtypes, opencv-python-headless, pandas, scikit-learn, scipy, seaborn, tensorboard, tensorflow
