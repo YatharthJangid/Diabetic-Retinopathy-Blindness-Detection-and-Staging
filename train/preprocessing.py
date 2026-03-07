@@ -148,41 +148,22 @@ def load_and_preprocess(image_path: str, target_size: int = 512) -> tf.Tensor:
 
 def tf_load_and_preprocess(image_path: tf.Tensor, target_size: int = 512) -> tf.Tensor:
     """
-    Pure TF-native image loader — no OpenCV, no tf.py_function, no GIL.
-    Runs entirely as TF graph ops so the data pipeline can fully parallelize
-    and the GPU is not starved by Python threads.
-
-    Steps:
-      1. Read & decode JPEG/PNG
-      2. Resize to target_size
-      3. Normalize to [0, 1]
-      4. Mild green-channel boost (replaces Ben Graham CLAHE in hot path)
-      5. ImageNet mean subtraction (backbone expects this)
+    TF-native loader.
+    Returns float32 image in [0, 1].
+    Model-specific preprocessing is handled inside models.py.
     """
-    # 1. Read file bytes and decode
     raw = tf.io.read_file(image_path)
     img = tf.image.decode_image(raw, channels=3, expand_animations=False)
-    img = tf.cast(img, tf.float32)  # uint8 → float32
+    img = tf.image.resize(img, [target_size, target_size], antialias=True)
+    img = tf.cast(img, tf.float32) / 255.0
 
-    # 2. Resize
-    img = tf.image.resize(img, [target_size, target_size])
-
-    # 3. Normalize to [0, 1]
-    img = img / 255.0
-
-    # 4. Mild green-channel boost: DR lesions are most visible in green channel
-    #    Blend toward green emphasis (replaces heavy CLAHE in training pipeline)
     r, g, b = img[..., 0:1], img[..., 1:2], img[..., 2:3]
-    img = tf.concat([r, g * 1.1, b], axis=-1)
+    img = tf.concat([r, tf.clip_by_value(g * 1.1, 0.0, 1.0), b], axis=-1)
+
     img = tf.clip_by_value(img, 0.0, 1.0)
-
-    # 5. ImageNet normalization (mean subtraction + std division)
-    mean = tf.constant([0.485, 0.456, 0.406], dtype=tf.float32)
-    std  = tf.constant([0.229, 0.224, 0.225], dtype=tf.float32)
-    img = (img - mean) / std
-
     img.set_shape([target_size, target_size, 3])
     return img
+
 
 
 # ============================================================
@@ -190,31 +171,26 @@ def tf_load_and_preprocess(image_path: tf.Tensor, target_size: int = 512) -> tf.
 # ============================================================
 
 def random_augment(image: tf.Tensor, seed: int = None) -> tf.Tensor:
-    """
-    Apply random augmentations for training data.
-    All operations are TF-native for GPU execution.
-    """
-    # Random horizontal and vertical flip
     image = tf.image.random_flip_left_right(image, seed=seed)
     image = tf.image.random_flip_up_down(image, seed=seed)
 
-    # Random rotation (using crop+resize trick for 90-deg multiples, plus small continuous)
-    image = _random_rotate_tf(image, max_angle=0.52)  # ~30 degrees in radians
+    image = _random_rotate_tf(image, max_angle=0.52)
 
-    # Color jitter
     image = tf.image.random_brightness(image, max_delta=0.2, seed=seed)
     image = tf.image.random_contrast(image, lower=0.8, upper=1.2, seed=seed)
     image = tf.image.random_saturation(image, lower=0.8, upper=1.2, seed=seed)
     image = tf.image.random_hue(image, max_delta=0.05, seed=seed)
+
     image = tf.clip_by_value(image, 0.0, 1.0)
 
-    # Random zoom (crop and resize)
     image = _random_zoom_tf(image, zoom_range=(0.85, 1.15))
+    image = tf.clip_by_value(image, 0.0, 1.0)
 
-    # Coarse dropout (grid masking)
     image = _grid_mask_tf(image, drop_prob=0.1)
+    image = tf.clip_by_value(image, 0.0, 1.0)
 
     return image
+
 
 
 def _random_rotate_tf(image: tf.Tensor, max_angle: float = 0.52) -> tf.Tensor:

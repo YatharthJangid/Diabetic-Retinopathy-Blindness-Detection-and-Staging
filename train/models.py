@@ -93,7 +93,13 @@ def _build_head(backbone_output, dropout1: float, dropout2: float, l2_reg: float
         name="dense2",
     )(x)
     x = layers.Dropout(dropout2 * 0.5, name="drop3")(x)
-    output = layers.Dense(NUM_CLASSES, activation="softmax", name="predictions")(x)
+    output = layers.Dense(
+        NUM_CLASSES,
+        activation="softmax",
+        dtype="float32",
+        name="predictions"
+    )(x)
+
     return output
 
 
@@ -128,16 +134,17 @@ def build_convnext_small(image_size: int = 380, trainable_backbone: bool = False
         output = _build_head(backbone.output, DROPOUT_1, DROPOUT_2, WEIGHT_DECAY)
         return Model(inputs=inputs, outputs=output, name="ConvNeXtSmall_DR")
     except AttributeError:
-        # Fallback: EfficientNetB3 (available in all TF versions)
         print("  ⚠️  ConvNeXtSmall not available in this TF version, using EfficientNetB3")
+        x = layers.Rescaling(255.0)(inputs)
         backbone = tf.keras.applications.EfficientNetB3(
             include_top=False,
             weights="imagenet",
-            input_tensor=inputs,
+            input_tensor=x,
         )
         backbone.trainable = trainable_backbone
         output = _build_head(backbone.output, DROPOUT_1, DROPOUT_2, WEIGHT_DECAY)
         return Model(inputs=inputs, outputs=output, name="EfficientNetB3_DR")
+
 
 
 def build_efficientnetv2s(image_size: int = 380, trainable_backbone: bool = False) -> Model:
