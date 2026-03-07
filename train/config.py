@@ -39,12 +39,12 @@ NUM_CHANNELS = 3
 # TRAINING SETTINGS
 # ============================================================
 NUM_CLASSES = 5                # DR stages 0-4
-BATCH_SIZE_PHASE1 = 4         # Phase 1 (frozen backbone) - Reduced from 32 to save RAM
-BATCH_SIZE_PHASE2 = 2         # Phase 2 (full fine-tune) - Reduced from 16 to save RAM
+BATCH_SIZE_PHASE1 = 16         # Phase 1 (frozen backbone) - Reduced from 32 to save RAM
+BATCH_SIZE_PHASE2 = 8         # Phase 2 (full fine-tune) - Reduced from 16 to save RAM
 
 # 2-Phase training epochs
-PHASE1_EPOCHS = 1             # Train head only (backbone frozen)
-PHASE2_EPOCHS = 1             # Full fine-tune (much smaller LR)
+PHASE1_EPOCHS = 15             # Train head only (backbone frozen)
+PHASE2_EPOCHS = 30             # Full fine-tune (much smaller LR)
 EARLY_STOPPING_PATIENCE = 12   # Stop if QWK doesn't improve
 
 # Learning rates

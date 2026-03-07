@@ -188,22 +188,6 @@ def train_single_model(
         val_subset, image_size=IMAGE_SIZE_INITIAL,
         batch_size=BATCH_SIZE_PHASE1, augment=False, shuffle=False,
     )
-    for imgs, labels in val_ds_p1.take(1):
-        print("val_ds_p1 dtype:", imgs.dtype)
-        print("val_ds_p1 shape:", imgs.shape)
-        print("val_ds_p1 min:", tf.reduce_min(imgs).numpy())
-        print("val_ds_p1 max:", tf.reduce_max(imgs).numpy())
-        print("val imgs finite:", tf.reduce_all(tf.math.is_finite(imgs)).numpy())
-        print("val labels finite:", tf.reduce_all(tf.math.is_finite(labels)).numpy())
-        print("val labels[0]:", labels[0].numpy())
-    for imgs, labels in train_ds_p1.take(1):
-        print("TRAIN min/max:", tf.reduce_min(imgs).numpy(), tf.reduce_max(imgs).numpy())
-        print("TRAIN finite:", tf.reduce_all(tf.math.is_finite(imgs)).numpy())
-
-    for imgs, labels in val_ds_p1.take(1):
-        print("VAL min/max:", tf.reduce_min(imgs).numpy(), tf.reduce_max(imgs).numpy())
-        print("VAL finite:", tf.reduce_all(tf.math.is_finite(imgs)).numpy())
-
 
 
 
