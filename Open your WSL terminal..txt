@@ -1,0 +1,10 @@
+Open your WSL terminal.
+Navigate to the project directory:
+bash
+cd /mnt/c/Users/jangi/OneDrive/Documents/"SEM 6"/ML_labb/Diabetic-Retinopathy-Blindness-Detection-and-Staging
+Activate your virtual environment:
+bash
+source ~/tf-env/bin/activate
+Start the training:
+bash
+python3 train/train.py
