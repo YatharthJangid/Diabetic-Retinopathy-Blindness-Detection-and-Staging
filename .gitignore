@@ -92,3 +92,24 @@ logs/
 
 # Byte-compiled
 *.pyc
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+tf-env/
+
+# Data / checkpoints / logs
+data/preprocessed_images/
+data/raw/
+model/*.h5
+model/*.keras
+*.weights.h5
+*.log
+results/*.png
+results/*.jpg
+
+# OS/editor
+.DS_Store
+Thumbs.db
+.vscode/

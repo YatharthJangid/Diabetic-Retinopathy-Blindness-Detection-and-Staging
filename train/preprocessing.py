@@ -191,6 +191,23 @@ def random_augment(image: tf.Tensor, seed: int = None) -> tf.Tensor:
 
     return image
 
+def tf_load_preprocessed_zero_one(image_path: tf.Tensor, target_size: int = 512) -> tf.Tensor:
+    raw = tf.io.read_file(image_path)
+    img = tf.image.decode_jpeg(raw, channels=3)
+    img = tf.image.resize(img, [target_size, target_size])
+    img = tf.cast(img, tf.float32) / 255.0
+    img.set_shape([target_size, target_size, 3])
+    return img
+
+
+def tf_load_preprocessed_raw255(image_path: tf.Tensor, target_size: int = 512) -> tf.Tensor:
+    raw = tf.io.read_file(image_path)
+    img = tf.image.decode_jpeg(raw, channels=3)
+    img = tf.image.resize(img, [target_size, target_size])
+    img = tf.cast(img, tf.float32)
+    img.set_shape([target_size, target_size, 3])
+    return img
+
 
 
 def _random_rotate_tf(image: tf.Tensor, max_angle: float = 0.52) -> tf.Tensor:

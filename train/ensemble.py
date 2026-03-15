@@ -15,11 +15,8 @@ from train.config import (
     MODEL_DIR, CHECKPOINT_DIR, NUM_CLASSES,
     IMAGE_SIZE_FINAL, TTA_STEPS, RANDOM_SEED,
 )
-from train.models import FocalLoss, QuadraticWeightedKappa
-from train.preprocessing import preprocess_fundus_image
-
-import cv2
-
+from train.models import FocalLoss, QuadraticWeightedKappa, build_model
+from train.preprocessing import tf_load_and_preprocess
 
 # ============================================================
 # ATTENTION-WEIGHTED ENSEMBLE LAYER
@@ -85,7 +82,12 @@ def load_checkpoints(checkpoints_file: str = None) -> dict:
     for name, path in paths.items():
         if os.path.exists(path):
             print(f"  Loading {name} from {path} ...")
-            models[name] = tf.keras.models.load_model(path, custom_objects=CUSTOM_OBJECTS)
+            if path.endswith(".weights.h5"):
+                model = build_model(name, image_size=IMAGE_SIZE_FINAL, trainable_backbone=True)
+                model.load_weights(path)
+                models[name] = model
+            else:
+                models[name] = tf.keras.models.load_model(path, custom_objects=CUSTOM_OBJECTS)
         else:
             print(f"  ⚠️  Checkpoint not found: {path}")
 
@@ -228,12 +230,12 @@ def train_attention_ensemble(
 
 
 def _load_preprocess(image_path: str, size: int) -> np.ndarray:
-    """Load and preprocess a single image."""
-    img = cv2.imread(image_path)
-    if img is None:
+    """Load and preprocess a single image using training-time TF path."""
+    try:
+        img = tf_load_and_preprocess(tf.constant(image_path), target_size=size)
+        return img.numpy()
+    except Exception:
         return None
-    img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
-    return preprocess_fundus_image(img, target_size=size)
 
 
 # ============================================================

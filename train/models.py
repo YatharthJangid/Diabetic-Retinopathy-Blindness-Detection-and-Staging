@@ -73,11 +73,11 @@ class AttentionPooling(layers.Layer):
 # MODEL BUILDER
 # ============================================================
 
-def _build_head(backbone_output, dropout1: float, dropout2: float, l2_reg: float):
-    """Standard custom head for all backbones."""
-    x = layers.GlobalAveragePooling2D(name="gap")(backbone_output)
+def _build_head(backbone_output, dropout1, dropout2, l2_reg):
+    x = AttentionPooling(units=128, name="attn_pool")(backbone_output)  # replaces GAP
     x = layers.BatchNormalization(name="bn_head")(x)
     x = layers.Dropout(dropout1, name="drop1")(x)
+
     x = layers.Dense(
         512,
         activation="relu",
@@ -147,22 +147,10 @@ def build_convnext_small(image_size: int = 380, trainable_backbone: bool = False
 
 
 
-def build_efficientnetv2s(image_size: int = 380, trainable_backbone: bool = False) -> Model:
-    inputs = layers.Input(shape=(image_size, image_size, 3), name="input")
-    x = layers.Rescaling(255.0)(inputs)
-    backbone = tf.keras.applications.EfficientNetV2S(
-        include_top=False,
-        weights="imagenet",
-        input_tensor=x,
-    )
-    backbone.trainable = trainable_backbone
-    output = _build_head(backbone.output, DROPOUT_1, DROPOUT_2, WEIGHT_DECAY)
-    return Model(inputs=inputs, outputs=output, name="EfficientNetV2S_DR")
-
-
 def build_densenet169(image_size: int = 380, trainable_backbone: bool = False) -> Model:
     inputs = layers.Input(shape=(image_size, image_size, 3), name="input")
-    x = layers.Lambda(tf.keras.applications.densenet.preprocess_input)(inputs)
+    x = layers.Rescaling(255.0)(inputs)                                          # [0,1] → [0,255]
+    x = layers.Lambda(tf.keras.applications.densenet.preprocess_input)(x)        # [0,255] → normalized
     backbone = tf.keras.applications.DenseNet169(
         include_top=False,
         weights="imagenet",
@@ -171,6 +159,45 @@ def build_densenet169(image_size: int = 380, trainable_backbone: bool = False) -
     backbone.trainable = trainable_backbone
     output = _build_head(backbone.output, DROPOUT_1, DROPOUT_2, WEIGHT_DECAY)
     return Model(inputs=inputs, outputs=output, name="DenseNet169_DR")
+
+
+
+def build_efficientnetv2s(image_size: int = 380, trainable_backbone: bool = False) -> Model:
+    inputs = layers.Input(shape=(image_size, image_size, 3), name="input")
+    x = layers.Rescaling(255.0)(inputs)
+    backbone = tf.keras.applications.EfficientNetV2S(
+        include_top=False,
+        weights="imagenet",
+        input_tensor=x,
+        include_preprocessing=True,
+    )
+    backbone.trainable = trainable_backbone
+    output = _build_head(backbone.output, DROPOUT_1, DROPOUT_2, WEIGHT_DECAY)
+    return Model(inputs=inputs, outputs=output, name="EfficientNetV2S_DR")
+
+
+class AttentionPooling(layers.Layer):
+    def __init__(self, units: int = 128, **kwargs):
+        super().__init__(**kwargs)
+        self.W = layers.Dense(units, activation="tanh")
+        self.V = layers.Dense(1)
+        self.softmax = layers.Softmax(axis=1)
+
+    def build(self, input_shape):
+        super().build(input_shape)
+
+    def call(self, x):
+        h = tf.shape(x)[1]
+        w = tf.shape(x)[2]
+        c = x.shape[-1]
+        x_flat = tf.reshape(x, [-1, h * w, c])
+        attn = self.W(x_flat)
+        attn = self.V(attn)
+        attn = tf.squeeze(attn, -1)
+        attn = self.softmax(attn)
+        attn = tf.expand_dims(attn, -1)
+        out = tf.reduce_sum(x_flat * attn, axis=1)
+        return out
 
 
 # ============================================================
@@ -229,6 +256,42 @@ class FocalLoss(tf.keras.losses.Loss):
 
     def get_config(self):
         return {"gamma": self.gamma, "label_smoothing": self.label_smoothing}
+
+class OrdinalDistanceLoss(tf.keras.losses.Loss):
+    """
+    Cross-entropy weighted by ordinal distance between true grade
+    and the predicted expected grade.
+    Works with one-hot labels and softmax outputs.
+    """
+    def __init__(self, num_classes: int = 5, alpha: float = 1.0, **kwargs):
+        super().__init__(**kwargs)
+        self.num_classes = num_classes
+        self.alpha = alpha
+        self.class_range = tf.cast(tf.range(num_classes), tf.float32)
+
+    def call(self, y_true, y_pred):
+        y_pred = tf.clip_by_value(y_pred, 1e-7, 1.0 - 1e-7)
+
+        ce = -tf.reduce_sum(y_true * tf.math.log(y_pred), axis=-1)
+
+        true_idx = tf.reduce_sum(
+            y_true * tf.reshape(self.class_range, [1, -1]),
+            axis=-1
+        )
+        pred_expectation = tf.reduce_sum(
+            y_pred * tf.reshape(self.class_range, [1, -1]),
+            axis=-1
+        )
+
+        distance = tf.abs(true_idx - pred_expectation) / tf.cast(self.num_classes - 1, tf.float32)
+        loss = ce * (1.0 + self.alpha * distance)
+        return tf.reduce_mean(loss)
+
+    def get_config(self):
+        return {
+            "num_classes": self.num_classes,
+            "alpha": self.alpha,
+        }
 
 
 # ============================================================

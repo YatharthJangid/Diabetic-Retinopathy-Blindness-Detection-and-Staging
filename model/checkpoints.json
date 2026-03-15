@@ -1,3 +1,6 @@
 {
-  "efficientnetb4": "/home/jangi/dr_checkpoints/efficientnetb4_phase2_best.weights.h5"
+  "efficientnetb4": "/home/jangi/dr_checkpoints/efficientnetb4_phase2_best.weights.h5",
+  "convnext_small": "/home/jangi/dr_checkpoints/convnext_small_phase2_best.weights.h5",
+  "efficientnetv2s": "/home/jangi/dr_checkpoints/efficientnetv2s_phase2_best.weights.h5",
+  "densenet169": "/home/jangi/dr_checkpoints/densenet169_phase2_best.weights.h5"
 }

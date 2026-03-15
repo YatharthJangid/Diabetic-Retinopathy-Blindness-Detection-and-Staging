@@ -352,8 +352,11 @@ def run_evaluation(
         y_true, y_probs, title="Attention Ensemble",
         save_path=os.path.join(RESULTS_DIR, "roc_curves.png")
     )
+    histories_file = os.path.join(LOG_DIR, "training_histories.json")
+    if not os.path.exists(histories_file):
+        histories_file = os.path.join(LOG_DIR, "training_histories_preprocessed.json")
     plot_training_curves(
-        os.path.join(LOG_DIR, "training_histories.json"),
+        histories_file,
         save_path=os.path.join(RESULTS_DIR, "training_curves.png")
     )
     print_comparison_table(

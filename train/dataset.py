@@ -23,7 +23,12 @@ from train.config import (
     TRAIN_SPLIT, VAL_SPLIT, TEST_SPLIT, RANDOM_SEED, NUM_CLASSES,
     PREFETCH_BUFFER,
 )
-from train.preprocessing import tf_load_and_preprocess, random_augment
+from train.preprocessing import (
+    tf_load_and_preprocess,
+    tf_load_preprocessed_zero_one,
+    tf_load_preprocessed_raw255,
+    random_augment,
+)
 
 
 # ============================================================
@@ -441,7 +446,10 @@ def df_to_tf_dataset(
     batch_size: int,
     augment: bool = False,
     shuffle: bool = True,
+    use_preprocessed: bool = False,
+    preprocess_mode: str = "zero_one",
 ) -> tf.data.Dataset:
+
     """
     Convert a DataFrame to a tf.data.Dataset.
 
@@ -460,8 +468,15 @@ def df_to_tf_dataset(
     labels_oh = tf.keras.utils.to_categorical(labels, num_classes=NUM_CLASSES)
 
     def load_image(path, label):
-        img = tf_load_and_preprocess(path, target_size=image_size)
+        if use_preprocessed:
+            if preprocess_mode == "raw255":
+                img = tf_load_preprocessed_raw255(path, target_size=image_size)
+            else:
+                img = tf_load_preprocessed_zero_one(path, target_size=image_size)
+        else:
+            img = tf_load_and_preprocess(path, target_size=image_size)
         return img, label
+
 
     def augment_fn(img, label):
         img = random_augment(img)
