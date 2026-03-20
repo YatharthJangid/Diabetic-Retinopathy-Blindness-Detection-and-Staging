@@ -1,354 +1,285 @@
-# Diabetic Retinopathy Detection System 
+# Diabetic Retinopathy Grading with a Calibrated Multi-Backbone Ensemble
 
-**Production-Ready Medical AI Application for Automated Diabetic Retinopathy Severity Classification**
+This repository contains the current research pipeline for five-class diabetic retinopathy grading from retinal fundus images. The project is built around a unified multi-dataset benchmark, two-phase transfer learning, and a validation-calibrated ensemble of four convolutional backbones.
 
-[![Python](https://img.shields.io/badge/Python-3.8+-blue.svg)](https://www.python.org/)
-[![Flask](https://img.shields.io/badge/Flask-2.0+-green.svg)](https://flask.palletsprojects.com/)
-[![TensorFlow](https://img.shields.io/badge/TensorFlow-2.0+-orange.svg)](https://www.tensorflow.org/)
-[![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+The repository also includes a Flask demo app for image and video inference, but the paper results and benchmark metrics come from the offline training and evaluation pipeline under `train/` and `tools/`, not from the web demo path.
 
-An end-to-end deep learning system for automated detection and staging of diabetic retinopathy from fundus images and videos, achieving 95% accuracy using ensemble CNN architectures.
+## Current benchmark result
 
----
+The best held-out ensemble result from the current project run is:
 
-## Overview
+| Metric | Value |
+|---|---:|
+| Accuracy | 76.05% |
+| Quadratic Weighted Kappa | 0.8925 |
+| Macro AUC | 0.9444 |
+| Weighted Precision | 0.7676 |
+| Weighted Recall | 0.7605 |
+| Weighted F1-score | 0.7618 |
 
-Diabetic retinopathy is a leading cause of blindness worldwide. Early detection is critical for preventing vision loss. This system provides an automated, accurate, and accessible solution for screening diabetic retinopathy severity using deep learning.
+These numbers correspond to a held-out test split of 1,937 images using the four-model ensemble over `efficientnetb4`, `convnext_small`, `efficientnetv2s`, and `densenet169`.
 
-**Problem:** Manual screening is time-consuming, expensive, and requires expert ophthalmologists.
+Per-model test accuracy and QWK from that run were:
 
-**Solution:** AI-powered automated classification system that analyzes fundus images and videos to detect 5 levels of diabetic retinopathy severity with 95% accuracy.
+| Model | Accuracy | QWK |
+|---|---:|---:|
+| EfficientNetB4 | 71.35% | 0.8617 |
+| ConvNeXt-Small | 70.37% | 0.8568 |
+| EfficientNetV2-S | 72.33% | 0.8685 |
+| DenseNet169 | 68.66% | 0.8360 |
 
----
+Per-class performance from the same evaluation:
 
-## Key Features
+| Class | Precision | Recall | F1 | Support |
+|---|---:|---:|---:|---:|
+| No DR | 0.828 | 0.808 | 0.818 | 375 |
+| Mild | 0.698 | 0.721 | 0.710 | 420 |
+| Moderate | 0.771 | 0.711 | 0.740 | 450 |
+| Severe | 0.656 | 0.819 | 0.728 | 293 |
+| Proliferative | 0.862 | 0.769 | 0.813 | 399 |
 
-- **Multi-Class Classification** - Detects 5 severity levels (No DR to Proliferative DR)
-- **Image & Video Support** - Process both static fundus images and retinal videos
-- **Automatic Validation** - Edge detection to verify retinal image quality
-- **Real-Time Inference** - <2 second prediction latency per image
-- **Ensemble Learning** - Combines 4 state-of-the-art CNN architectures
-- **Optimized Thresholds** - Tuned for minority class sensitivity (0.378)
-- **Frame Averaging** - Temporal aggregation for robust video diagnostics
-- **Web Interface** - User-friendly Flask application with live preview
-- **Multi-Format Support** - JPEG, PNG, MP4, AVI, MOV
+## What the current project actually does
 
----
+- Merges multiple public DR datasets into one five-class benchmark.
+- Uses fundus-specific preprocessing with circular cropping, illumination normalization, and CLAHE.
+- Trains four ImageNet-initialized backbones: `efficientnetb4`, `convnext_small`, `efficientnetv2s`, and `densenet169`.
+- Uses a shared attention-pooling head on top of each backbone.
+- Trains with a two-phase schedule: frozen-backbone head training at 380 px, then full fine-tuning at 512 px.
+- Evaluates with test-time augmentation and a validation-calibrated weighted ensemble plus optimized ordinal thresholds.
+- Generates paper-ready plots and metrics under `results/`.
 
-## Architecture
+## Datasets
 
-### System Overview
-```
-User Upload → Format Validation → Preprocessing
-                    ↓
-        Image Classification    OR    Video Classification
-                    ↓                          ↓
-           Single Inference         Frame-by-Frame Analysis
-                    ↓                          ↓
-        Threshold Calibration      Temporal Averaging
-                    ↓                          ↓
-              5-Class Prediction (0-4 severity scale)
-                    ↓
-          Web Interface Display with Classification Table
-```
+The current experimental run uses:
 
-### Model Architecture
+- APTOS 2019
+- EyePACS
+- Messidor-2
+- IDRiD
+- DDR
 
-**Ensemble of 4 CNNs:**
-1. **DenseNet121** - Dense connections for feature reuse
-2. **ResNet50** - Skip connections for deep learning
-3. **Xception** - Depthwise separable convolutions
-4. **InceptionV3** - Multi-scale feature extraction
+The codebase also includes dataset hooks for:
 
-**Final Prediction:** Weighted ensemble with optimized threshold (0.378)
+- DeepDRiD
+- FGADR
 
----
+The current preprocessed benchmark in `data/preprocessed_splits/` contains:
+
+| Split | Images |
+|---|---:|
+| Train | 9,034 |
+| Validation | 1,936 |
+| Test | 1,937 |
+| Total | 12,907 |
+
+Source-wise composition of the current benchmark:
+
+| Source | Images |
+|---|---:|
+| EyePACS | 5,306 |
+| DDR | 4,905 |
+| APTOS 2019 | 1,679 |
+| Messidor-2 | 730 |
+| IDRiD | 287 |
+
+## Model pipeline
+
+### Preprocessing
+
+The current preprocessing pipeline in [train/preprocessing.py](C:/Users/jangi/OneDrive/Documents/SEM%206/ML_labb/Diabetic-Retinopathy-Blindness-Detection-and-Staging/train/preprocessing.py) includes:
+
+- Circular fundus crop
+- Resize to target resolution
+- Ben Graham-style illumination normalization
+- CLAHE-based local contrast enhancement
+- Optional green-channel enhancement support
+- Training-time augmentation with flips, rotation, zoom, color jitter, and grid masking
+
+### Backbones
+
+The current backbone set in [train/models.py](C:/Users/jangi/OneDrive/Documents/SEM%206/ML_labb/Diabetic-Retinopathy-Blindness-Detection-and-Staging/train/models.py) is:
+
+- EfficientNetB4
+- ConvNeXt-Small
+- EfficientNetV2-S
+- DenseNet169
+
+Each backbone feeds an attention-pooling head with dropout and dense layers before the final five-class softmax.
+
+### Ensemble and calibration
+
+The main reported benchmark above is the plain attention ensemble evaluation over the four trained backbones.
+
+The evaluation pipeline in [train/evaluate.py](C:/Users/jangi/OneDrive/Documents/SEM%206/ML_labb/Diabetic-Retinopathy-Blindness-Detection-and-Staging/train/evaluate.py) also supports optional validation-based calibration to:
+
+- gather per-model probabilities on the validation split,
+- optimize ensemble weights,
+- optimize four ordinal decision thresholds,
+- compare calibrated and uncalibrated fusion.
+
+In practice, calibration should be treated as a separate experiment because it may improve or reduce final test accuracy depending on the run. For clean reporting, keep calibrated and uncalibrated outputs in separate folders.
 
 ## Installation
 
-### Prerequisites
+### Environment
 
-- Python 3.8+
-- pip package manager
-- 4GB+ RAM (8GB recommended)
-- GPU optional (CPU works fine for inference)
+The project is primarily set up for WSL plus TensorFlow GPU training.
 
-### Step 1: Clone Repository
-```bash
-git clone https://github.com/yourusername/diabetic-retinopathy-detection.git
-cd diabetic-retinopathy-detection
-```
+Basic setup:
 
-### Step 2: Create Virtual Environment
 ```bash
 python -m venv venv
-source venv/bin/activate  # Windows: venv\Scripts\activate
-```
-
-### Step 3: Install Dependencies
-```bash
+source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-**requirements.txt:**
-```
-flask==2.3.0
-tensorflow==2.13.0
-opencv-python==4.8.0
-pillow==10.0.0
-numpy==1.24.3
+The current dependency set is defined in [requirements.txt](C:/Users/jangi/OneDrive/Documents/SEM%206/ML_labb/Diabetic-Retinopathy-Blindness-Detection-and-Staging/requirements.txt), including TensorFlow 2.15, OpenCV, pandas, scikit-learn, matplotlib, seaborn, and Flask.
+
+### Data locations
+
+The default training configuration in [train/config.py](C:/Users/jangi/OneDrive/Documents/SEM%206/ML_labb/Diabetic-Retinopathy-Blindness-Detection-and-Staging/train/config.py) expects:
+
+- raw datasets under `~/dr_data`
+- checkpoints under `~/dr_checkpoints`
+- logs under `~/dr_logs`
+
+## Research workflow
+
+### 1. Build or refresh preprocessed splits
+
+Use:
+
+```bash
+python tools/preprocess_all_offline.py
 ```
 
-### Step 4: Download Model
+This generates:
 
-Place your trained model (`best.h5` or `dr.h5`) in the `models/` directory:
-```
-models/
-└── best.h5  # or dr.h5
+- `data/preprocessed_splits/train_split.csv`
+- `data/preprocessed_splits/val_split.csv`
+- `data/preprocessed_splits/test_split.csv`
+
+### 2. Train models from preprocessed CSVs
+
+Use:
+
+```bash
+python tools/train_from_preprocessed_csv.py \
+  --models efficientnetb4 convnext_small efficientnetv2s densenet169
 ```
 
-### Step 5: Run Application
+For a smoke test:
+
+```bash
+python tools/train_from_preprocessed_csv.py --dry-run --models efficientnetb4
+```
+
+### 3. Evaluate the ensemble
+
+Use:
+
+```bash
+python train/evaluate.py \
+  --checkpoints model/checkpoints.json \
+  --test-csv data/preprocessed_splits/test_split.csv \
+  --output-dir results_best_uncalibrated
+```
+
+If you want to run the validation-calibrated variant as a separate experiment:
+
+```bash
+python train/evaluate.py \
+  --checkpoints model/checkpoints.json \
+  --test-csv data/preprocessed_splits/test_split.csv \
+  --val-csv data/preprocessed_splits/val_split.csv \
+  --calibrate-ensemble \
+  --weight-trials 5000 \
+  --output-dir results_calibrated
+```
+
+The `--output-dir` option is important because it prevents one evaluation run from overwriting another run's plots and metrics.
+
+## Demo app
+
+The demo entry point is [app.py](C:/Users/jangi/OneDrive/Documents/SEM%206/ML_labb/Diabetic-Retinopathy-Blindness-Detection-and-Staging/app.py).
+
+Start it with:
+
 ```bash
 python app.py
 ```
 
-Visit `http://localhost:5000` in your browser.
+Important caveat:
 
----
+- The Flask app is meant for demonstration and deployment experiments.
+- It tries to load `model/ensemble_best.keras`, then falls back to other available checkpoints.
+- The paper metrics are produced by the offline evaluation pipeline, not by clicking through the web app.
 
-## Usage
+## Results and plots
 
-### Web Interface
+The current `results/` folder contains:
 
-1. **Upload File**
-   - Navigate to `http://localhost:5000`
-   - Click "Choose File" and select a fundus image or video
-   - Supported formats: JPEG, PNG, MP4, AVI, MOV
+- `metrics.json`
+- `confusion_matrix.png`
+- `roc_curves.png`
+- `training_curves.png`
+- `class_distribution.png`
+- `source_distribution.png`
+- `per_class_metrics.png`
+- `ensemble_weights.png`
+- `calibration_thresholds.png`
 
-2. **Preview**
-   - Selected file displays as preview before upload
-   - Verify it's a retinal fundus image
+These files are used directly by the paper draft in [paper/ieee_dr_paper.tex](C:/Users/jangi/OneDrive/Documents/SEM%206/ML_labb/Diabetic-Retinopathy-Blindness-Detection-and-Staging/paper/ieee_dr_paper.tex).
 
-3. **Get Prediction**
-   - Click "Predict Blindness"
-   - System processes and returns:
-     - **Stage** (0-4)
-     - **Severity Class** (No DR to Proliferative DR)
+## Paper
 
-4. **Interpret Results**
-   - Reference table shows all 5 severity levels
-   - Stage 0 = Healthy, Stage 4 = Requires immediate attention
+The current IEEE-style paper draft is:
 
-### Image Classification Example
-```python
-from PIL import Image
-import numpy as np
-from tensorflow.keras.models import load_model
+- [paper/ieee_dr_paper.tex](C:/Users/jangi/OneDrive/Documents/SEM%206/ML_labb/Diabetic-Retinopathy-Blindness-Detection-and-Staging/paper/ieee_dr_paper.tex)
+- [paper/references.bib](C:/Users/jangi/OneDrive/Documents/SEM%206/ML_labb/Diabetic-Retinopathy-Blindness-Detection-and-Staging/paper/references.bib)
 
-model = load_model('models/best.h5')
+Compile from the `paper` directory:
 
-# Load and preprocess image
-img = Image.open('fundus_image.jpg')
-img = img.resize((224, 224))
-img_array = np.array(img)
-img_array = np.expand_dims(img_array, axis=0)
-
-# Predict
-predictions = model.predict(img_array)
-threshold = 0.378
-y_pred = (predictions > threshold).astype(int).sum(axis=1) - 1
-
-class_labels = {
-    0: "No DR",
-    1: "Mild Non Proliferative DR",
-    2: "Moderate Non Proliferative DR",
-    3: "Severe Non Proliferative DR",
-    4: "Proliferative DR"
-}
-
-print(f"Predicted Class: {class_labels[y_pred[0]]}")
+```bash
+pdflatex ieee_dr_paper.tex
+bibtex ieee_dr_paper
+pdflatex ieee_dr_paper.tex
+pdflatex ieee_dr_paper.tex
 ```
 
-### Video Classification Example
-```python
-import cv2
+The paper source is already aligned with the current benchmark and uses placeholders for figures that have not been added yet, such as preprocessing examples, failure-case galleries, and Grad-CAM visualizations.
 
-cap = cv2.VideoCapture('retinal_video.mp4')
-total_frames = 0
-total_stage = 0
+## Repository structure
 
-while True:
-    ret, frame = cap.read()
-    if not ret:
-        break
-    
-    # Preprocess and predict each frame
-    frame_resized = cv2.resize(frame, (224, 224))
-    predictions = model.predict(np.expand_dims(frame_resized, axis=0))
-    stage = (predictions > 0.378).astype(int).sum() - 1
-    total_stage += stage
-    total_frames += 1
-
-cap.release()
-average_stage = int(total_stage / total_frames)
-print(f"Average Stage: {average_stage}")
+```text
+app.py
+data/
+  preprocessed_splits/
+model/
+  checkpoints.json
+  checkpoints_preprocessed.json
+paper/
+  ieee_dr_paper.tex
+  references.bib
+results/
+tools/
+  preprocess_all_offline.py
+  estimate_offline_size.py
+  train_from_preprocessed_csv.py
+train/
+  config.py
+  dataset.py
+  evaluate.py
+  ensemble.py
+  models.py
+  preprocessing.py
+  train.py
+README.md
 ```
 
----
+## Notes on claims and reporting
 
-## Model Details
-
-### Dataset
-
-- **Source:** APTOS 2019 Blindness Detection Dataset
-- **Images:** 3,662 fundus images
-- **Classes:** 5 severity levels (0-4)
-- **Distribution:** Highly imbalanced (~60% No DR, <5% Proliferative DR)
-
-### Preprocessing Pipeline
-
-1. **Ben Graham Method**
-   - Circular cropping to remove black borders
-   - Illumination correction using CLAHE
-   - Local averaging for noise reduction
-
-2. **Resizing:** 224x224 pixels
-
-3. **Normalization:** Pixel values scaled to [0, 1]
-
-4. **Data Augmentation:**
-   - Random rotation (±15°)
-   - Horizontal/vertical flips
-   - Zoom (0.9-1.1x)
-   - Brightness adjustment
-
-### Training Details
-
-- **Architectures:** DenseNet121, ResNet50, Xception, InceptionV3
-- **Transfer Learning:** Pre-trained on ImageNet
-- **Loss Function:** Binary Cross-Entropy with class weights
-- **Optimizer:** Adam (lr=0.0001)
-- **Epochs:** 50 with early stopping
-- **Batch Size:** 32
-- **Validation Split:** 80/20 train/validation
-
-### Threshold Optimization
-```python
-threshold = 0.37757874193797547
-```
-
-**Why 0.378?**
-- Default 0.5 biased toward "No DR" majority class
-- 0.378 optimized using validation set ROC curve
-- Improved recall on severe cases (Stage 3-4) by 15%
-- Better balance between sensitivity and specificity
-
----
-
-## Performance
-
-### Metrics
-
-| Metric | Value |
-|--------|-------|
-| **Overall Accuracy** | 95.0% |
-| **Precision (weighted)** | 93.8% |
-| **Recall (weighted)** | 94.2% |
-| **F1-Score (weighted)** | 0.89 |
-| **Inference Time (image)** | <2 seconds |
-| **Inference Time (video, 30fps)** | ~60 seconds |
-
-### Per-Class Performance
-
-| Class | Precision | Recall | F1-Score |
-|-------|-----------|--------|----------|
-| No DR (0) | 0.97 | 0.98 | 0.97 |
-| Mild (1) | 0.91 | 0.89 | 0.90 |
-| Moderate (2) | 0.92 | 0.93 | 0.92 |
-| Severe (3) | 0.88 | 0.86 | 0.87 |
-| Proliferative (4) | 0.94 | 0.91 | 0.92 |
-
-### Comparison with Baselines
-
-| Model | Accuracy | Notes |
-|-------|----------|-------|
-| Single DenseNet121 | 91.2% | Good baseline |
-| Single ResNet50 | 90.8% | Fast inference |
-| **Ensemble (Ours)** | **95.0%** | Best performance |
-| BERT-based (attempted) | 89.5% | Overkill for images |
-
----
-
-## Project Structure
-```
-diabetic-retinopathy-detection/
-├── app.py                      # Flask application
-├── models/
-│   └── best.h5                 # Trained ensemble model
-├── templates/
-│   ├── index.html              # Upload page
-│   └── result.html             # Results page
-├── static/
-│   ├── css/
-│   └── images/
-├── uploads/                    # Temporary upload folder
-├── notebooks/
-│   ├── preprocessing.ipynb     # Data preprocessing
-│   ├── training.ipynb          # Model training
-│   └── evaluation.ipynb        # Performance analysis
-├── requirements.txt            # Python dependencies
-├── README.md                   # This file
-└── LICENSE                     # MIT License
-```
-
----
-
-## Technologies
-
-### Core Technologies
-
-- **Python 3.8+** - Primary programming language
-- **TensorFlow 2.13** - Deep learning framework
-- **Keras** - High-level neural networks API
-- **Flask 2.3** - Web application framework
-- **OpenCV 4.8** - Computer vision library
-- **NumPy 1.24** - Numerical computing
-- **Pillow 10.0** - Image processing
-
-### Deep Learning Models
-
-- **DenseNet121** - Dense Convolutional Network
-- **ResNet50** - Residual Network
-- **Xception** - Extreme Inception
-- **InceptionV3** - Google's Inception architecture
-
-### Frontend
-
-- HTML5 + CSS3
-- JavaScript (vanilla)
-- Responsive design
-
----
-
----
-
-## Contact
-
-**Akshar Patel**  
-Email: patelakshar1104@gmail.com  
-LinkedIn: [linkedin.com/in/akshar-patel11](https://linkedin.com/in/akshar-patel11)  
-
----
-
-## Acknowledgments
-
-- **APTOS 2019 Dataset** - Asia Pacific Tele-Ophthalmology Society
-- **TensorFlow Team** - For the excellent deep learning framework
-- **Keras Applications** - Pre-trained model implementations
-- **Flask Community** - Web framework documentation and support
-- **Research Papers:**
-  - He et al. (2016) - "Deep Residual Learning for Image Recognition"
-  - Huang et al. (2017) - "Densely Connected Convolutional Networks"
-  - Chollet (2017) - "Xception: Deep Learning with Depthwise Separable Convolutions"
-
----
+- Older versions of this repository described a different model family and much higher metrics. Those descriptions are not representative of the current code or current benchmark.
+- Evaluation artifacts can be overwritten if multiple runs write into the same folder. Keep separate output directories for separate experiments.
+- The benchmark values reported in this README correspond to the best uncalibrated ensemble evaluation from the current project run.
+- If you re-run training or calibration, update the README and paper figures accordingly.
